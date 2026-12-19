@@ -119,9 +119,15 @@ jobs:
         run: |
           echo "Finding last workflow run for branch $BRANCH_NAME..."
 
-          RUN_ID=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" \
-            "https://api.github.com/repos/$REPOSITORY/actions/runs?event=pull_request&status=completed&per_page=10" | \
-            jq -r ".workflow_runs[] | select(.head_branch==\"$BRANCH_NAME\" and .name==\"Code checks and testing\") | .id" | head -n 1)
+          # Ask for the runs of this branch only. Looking through the newest runs of the
+          # whole repository misses a pull request whose checks ran a while before it was
+          # merged (a Dependabot PR that waited a few weeks, for example).
+          RUN_ID=$(curl -s -G -H "Authorization: Bearer $GITHUB_TOKEN" \
+            --data-urlencode "branch=$BRANCH_NAME" \
+            -d event=pull_request -d status=completed -d per_page=30 \
+            "https://api.github.com/repos/$REPOSITORY/actions/runs" | \
+            jq -r --arg branch "$BRANCH_NAME" \
+              '.workflow_runs[] | select(.head_branch==$branch and .name=="Code checks and testing") | .id' | head -n 1)
 
           if [[ -z "$RUN_ID" ]]; then
             echo "No workflow run found for branch $BRANCH_NAME"
@@ -140,11 +146,15 @@ jobs:
 
           ARTIFACT_URL="https://api.github.com/repos/$REPOSITORY/actions/runs/$RUN_ID/artifacts"
           ARTIFACT_ID=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" "$ARTIFACT_URL" | \
-            jq -r ".artifacts[] | select(.name==\"coverage-report-$PR_NUMBER\") | .id")
+            jq -r --arg name "coverage-report-$PR_NUMBER" \
+              '.artifacts[] | select(.name==$name and .expired!=true) | .id' | head -n 1)
 
+          # The coverage artifact is kept for 30 days. A pull request merged later than
+          # that has none left. That must not stop the release: the coverage files already
+          # in the repository simply stay as they are.
           if [[ -z "$ARTIFACT_ID" ]]; then
-            echo "No coverage artifact found for PR #$PR_NUMBER"
-            exit 1
+            echo "::warning::No coverage artifact left for PR #$PR_NUMBER (expired or never uploaded). Releasing without refreshing the coverage files."
+            exit 0
           fi
 
           echo "Artifact ID: $ARTIFACT_ID"
