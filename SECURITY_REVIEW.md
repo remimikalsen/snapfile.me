@@ -67,7 +67,7 @@ The previous review rated the project highly, and the fundamentals (parameterize
 - `pip-audit` reports no known vulnerabilities in either lockfile as of the review date.
 - `aiohttp` 3.14.3, `werkzeug` 3.1.8, `APScheduler` 3.11.3, `jinja2` 3.1.6, `aiohttp-jinja2` 1.6, `aiosqlite` 0.22.1, `aiofiles` 25.1.0.
 - Dependabot is configured for pip, GitHub Actions and the Docker base image (weekly).
-- **Residual:** the `python:3.14-slim` base image carries Debian-level HIGH findings in `perl` with no fix available upstream (`affected` / `fix_deferred`). Perl is not used by the application. CI blocks only on CRITICAL, which is appropriate here; re-evaluate when a fixed base image ships.
+- **Residual:** the `python:3.15-slim` base image carries Debian-level HIGH findings in `perl` with no fix available upstream (`affected` / `fix_deferred`). Perl is not used by the application. CI blocks only on CRITICAL, which is appropriate here; re-evaluate when a fixed base image ships.
 
 ## 2. Input Validation & Sanitization
 
